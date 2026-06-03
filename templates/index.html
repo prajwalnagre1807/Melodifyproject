@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description"
+        content="Melodify - Your personal music streaming experience. Stream, discover, and enjoy your favorite music.">
+    <title>Melodify - Music Player</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- ===== SIDEBAR ===== -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-logo">
+                    <div class="sidebar-logo-icon">
+                        <i class="fas fa-headphones-alt"></i>
+                    </div>
+                    <h2>Melodify</h2>
+                </div>
+            </div>
+
+            <!-- Navigation -->
+            <nav class="sidebar-nav">
+                <div class="nav-item active" data-view="home" id="nav-home">
+                    <i class="fas fa-home"></i>
+                    <span>Home</span>
+                </div>
+                <div class="nav-item" data-view="library" id="nav-library">
+                    <i class="fas fa-th-large"></i>
+                    <span>Library</span>
+                </div>
+                <div class="nav-item" data-view="favorites" id="nav-favorites">
+                    <i class="fas fa-heart"></i>
+                    <span>Favorites</span>
+                </div>
+                <div class="nav-item" data-view="search" id="nav-search">
+                    <i class="fas fa-search"></i>
+                    <span>Search</span>
+                </div>
+            </nav>
+
+            <div class="nav-divider"></div>
+
+            <!-- Playlists -->
+            <div class="sidebar-playlists" id="sidebarPlaylists">
+                <div class="sidebar-section-title">
+                    <span>Your Playlists</span>
+                    <button onclick="openCreatePlaylistModal()" title="Create Playlist" id="btn-create-playlist">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                </div>
+                <div id="playlistsList">
+                    {% for pl in playlists %}
+                    <div class="playlist-item" data-playlist-id="{{ pl.id }}" onclick="loadPlaylist({{ pl.id }})">
+                        <div class="playlist-icon">
+                            <i class="fas fa-music"></i>
+                        </div>
+                        <div class="playlist-info">
+                            <div class="playlist-name">{{ pl.name }}</div>
+                            <div class="playlist-count">{{ pl.song_count }} songs</div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- User Info -->
+            <div class="sidebar-user">
+                <div class="user-info">
+                    <div class="user-avatar">{{ username[0]|upper }}</div>
+                    <div class="user-name">{{ username }}</div>
+                </div>
+                <a href="{{ url_for('logout') }}" class="btn-logout" title="Logout" id="btn-logout">
+                    <i class="fas fa-sign-out-alt"></i>
+                </a>
+            </div>
+        </aside>
+
+        <!-- ===== MAIN CONTENT ===== -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="main-header">
+                <div class="search-container">
+                    <input type="text" class="search-input" id="searchInput" placeholder="Search songs, artists..."
+                        oninput="handleSearch(this.value)">
+                    <i class="fas fa-search"></i>
+                </div>
+                <div class="header-right">
+                    <span class="view-title" id="viewTitle">Home</span>
+                </div>
+            </header>
+
+            <!-- Content Area -->
+            <div class="content-area" id="contentArea">
+
+                <!-- HOME VIEW -->
+                <div class="view-section active" id="view-home">
+                    <!-- Hero Banner -->
+                    <div class="hero-banner">
+                        <div class="hero-content">
+                            <div class="hero-greeting">Welcome back</div>
+                            <h1 class="hero-title">Good {{ 'Morning' if 6 <= 12 else ('Afternoon' if 12 <=17
+                                    else 'Evening' ) }}, {{ username }}!</h1>
+                                    <p class="hero-subtitle">Discover new music, revisit your favorites, and create the
+                                        perfect playlist for every moment.</p>
+                        </div>
+                    </div>
+
+                    <!-- Recently Played -->
+                    {% if recently_played %}
+                    <div class="section-title-row">
+                        <h2 class="section-title">Recently Played</h2>
+                        <span class="section-subtitle" onclick="switchView('library')">See all</span>
+                    </div>
+                    <div class="recently-grid" id="recentlyGrid">
+                        {% for song in recently_played %}
+                        <div class="recently-card" onclick="playSong({{ song.id }})">
+                            <div class="recently-card-cover">
+                                <div class="cover-placeholder">
+                                    <i class="fas fa-music"></i>
+                                </div>
+                            </div>
+                            <div class="recently-card-title">{{ song.title }}</div>
+                            <div class="recently-card-artist">{{ song.artist }}</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <!-- Song Grid -->
+                    <div class="section-title-row">
+                        <h2 class="section-title">Explore Music</h2>
+                    </div>
+                    <div class="songs-grid" id="songsGrid">
+                        {% for song in songs %}
+                        <div class="song-card" data-song-id="{{ song.id }}" onclick="playSong({{ song.id }})">
+                            <div class="song-card-cover">
+                                {% if song.cover_image and song.cover_image != 'default_cover.jpg' %}
+                                <img src="{{ url_for('static', filename='images/' + song.cover_image) }}"
+                                    alt="{{ song.title }}"
+                                    style="width:100%;height:100%;object-fit:cover;border-radius:10px;">
+                                {% else %}
+                                <div class="cover-placeholder">
+                                    <i class="fas fa-music"></i>
+                                </div>
+                                {% endif %}
+                                <button class="song-card-play"
+                                    onclick="event.stopPropagation(); playSong({{ song.id }})">
+                                    <i class="fas fa-play"></i>
+                                </button>
+                            </div>
+                            <div class="song-card-title">{{ song.title }}</div>
+                            <div class="song-card-artist">{{ song.artist }}</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- LIBRARY VIEW -->
+                <div class="view-section" id="view-library">
+                    <h2 class="section-title">Your Library</h2>
+                    <div class="songs-list">
+                        <div class="song-list-header">
+                            <span>#</span>
+                            <span>Title</span>
+                            <span>Artist</span>
+                            <span style="text-align:right">Duration</span>
+                            <span></span>
+                        </div>
+                        {% for song in songs %}
+                        <div class="song-list-item" data-song-id="{{ song.id }}" onclick="playSong({{ song.id }})"
+                            oncontextmenu="showContextMenu(event, {{ song.id }})">
+                            <span class="song-list-num">{{ loop.index }}</span>
+                            <div class="song-list-info">
+                                <div class="song-list-thumb">
+                                    <span class="thumb-placeholder"><i class="fas fa-music"></i></span>
+                                </div>
+                                <span class="song-list-title">{{ song.title }}</span>
+                            </div>
+                            <span class="song-list-artist-col">{{ song.artist }}</span>
+                            <span class="song-list-duration">{{ song.duration }}</span>
+                            <div class="song-list-actions">
+                                <button class="btn-fav {% if song.id in fav_ids %}favorited{% endif %}"
+                                    onclick="event.stopPropagation(); toggleFavorite({{ song.id }}, this)"
+                                    title="Add to favorites" id="fav-btn-{{ song.id }}">
+                                    <i class="fas fa-heart"></i>
+                                </button>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- FAVORITES VIEW -->
+                <div class="view-section" id="view-favorites">
+                    <h2 class="section-title">Your Favorites</h2>
+                    <div id="favoritesContent">
+                        {% if favorites %}
+                        <div class="songs-list">
+                            <div class="song-list-header">
+                                <span>#</span>
+                                <span>Title</span>
+                                <span>Artist</span>
+                                <span style="text-align:right">Duration</span>
+                                <span></span>
+                            </div>
+                            {% for song in favorites %}
+                            <div class="song-list-item" data-song-id="{{ song.id }}" onclick="playSong({{ song.id }})">
+                                <span class="song-list-num">{{ loop.index }}</span>
+                                <div class="song-list-info">
+                                    <div class="song-list-thumb">
+                                        <span class="thumb-placeholder"><i class="fas fa-music"></i></span>
+                                    </div>
+                                    <span class="song-list-title">{{ song.title }}</span>
+                                </div>
+                                <span class="song-list-artist-col">{{ song.artist }}</span>
+                                <span class="song-list-duration">{{ song.duration }}</span>
+                                <div class="song-list-actions">
+                                    <button class="btn-fav favorited"
+                                        onclick="event.stopPropagation(); toggleFavorite({{ song.id }}, this)">
+                                        <i class="fas fa-heart"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <div class="empty-state">
+                            <i class="fas fa-heart"></i>
+                            <h3>No favorites yet</h3>
+                            <p>Start adding songs you love by clicking the heart icon.</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- SEARCH VIEW -->
+                <div class="view-section" id="view-search">
+                    <h2 class="section-title">Search Results</h2>
+                    <div id="searchResults">
+                        <div class="empty-state">
+                            <i class="fas fa-search"></i>
+                            <h3>Search for music</h3>
+                            <p>Find your favorite songs and artists.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PLAYLIST DETAIL VIEW -->
+                <div class="view-section" id="view-playlist-detail">
+                    <div id="playlistDetailContent"></div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- ===== BOTTOM PLAYER BAR ===== -->
+    <div class="player-bar" id="playerBar">
+        <!-- Now Playing Info -->
+        <div class="now-playing">
+            <div class="now-playing-cover" id="nowPlayingCover">
+                <span class="cover-placeholder"><i class="fas fa-music"></i></span>
+            </div>
+            <div class="now-playing-info">
+                <div class="now-playing-title" id="nowPlayingTitle">No song playing</div>
+                <div class="now-playing-artist" id="nowPlayingArtist">—</div>
+            </div>
+            <button class="now-playing-fav" id="nowPlayingFav" onclick="toggleCurrentFavorite()">
+                <i class="fas fa-heart"></i>
+            </button>
+        </div>
+
+        <!-- Player Controls -->
+        <div class="player-controls">
+            <div class="controls-buttons">
+                <button class="btn-shuffle btn-control" id="btnShuffle" onclick="toggleShuffle()" title="Shuffle">
+                    <i class="fas fa-shuffle"></i>
+                </button>
+                <button class="btn-control" id="btnPrev" onclick="prevSong()" title="Previous">
+                    <i class="fas fa-backward-step"></i>
+                </button>
+                <button class="btn-play-main" id="btnPlayPause" onclick="togglePlayPause()" title="Play">
+                    <i class="fas fa-play" id="playPauseIcon"></i>
+                </button>
+                <button class="btn-control" id="btnNext" onclick="nextSong()" title="Next">
+                    <i class="fas fa-forward-step"></i>
+                </button>
+                <button class="btn-repeat btn-control" id="btnRepeat" onclick="toggleRepeat()" title="Repeat">
+                    <i class="fas fa-repeat"></i>
+                </button>
+            </div>
+
+            <div class="progress-container">
+                <span class="time-display" id="currentTime">0:00</span>
+                <div class="progress-bar-wrapper" id="progressBarWrapper" onclick="seekTo(event)">
+                    <div class="progress-bar-fill" id="progressBarFill"></div>
+                </div>
+                <span class="time-display" id="totalTime">0:00</span>
+            </div>
+        </div>
+
+        <!-- Volume Controls -->
+        <div class="volume-controls">
+            <button class="btn-volume" id="btnVolume" onclick="toggleMute()" title="Volume">
+                <i class="fas fa-volume-high" id="volumeIcon"></i>
+            </button>
+            <div class="volume-slider-wrapper" id="volumeSliderWrapper" onclick="setVolume(event)">
+                <div class="volume-slider-fill" id="volumeSliderFill"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== CREATE PLAYLIST MODAL ===== -->
+    <div class="modal-overlay" id="createPlaylistModal">
+        <div class="modal">
+            <h3>Create Playlist</h3>
+            <input type="text" class="modal-input" id="playlistNameInput" placeholder="Playlist name" maxlength="50">
+            <input type="text" class="modal-input" id="playlistDescInput" placeholder="Description (optional)"
+                maxlength="100">
+            <div class="modal-buttons">
+                <button class="btn-modal btn-modal-secondary" onclick="closeCreatePlaylistModal()">Cancel</button>
+                <button class="btn-modal btn-modal-primary" onclick="createPlaylist()"
+                    id="btn-confirm-playlist">Create</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== CONTEXT MENU ===== -->
+    <div class="context-menu" id="contextMenu">
+        <div class="context-menu-item" onclick="addToQueueFromContext()">
+            <i class="fas fa-list"></i>
+            <span>Play Next</span>
+        </div>
+        <div class="context-menu-item" onclick="toggleFavoriteFromContext()">
+            <i class="fas fa-heart"></i>
+            <span>Add to Favorites</span>
+        </div>
+        <div id="contextPlaylistItems"></div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Hidden audio element (fallback for local files) -->
+    <audio id="audioPlayer" preload="auto"></audio>
+
+    <!-- YouTube Player (technically visible but hidden behind player bar) -->
+    <div id="youtubePlayerContainer"
+        style="position:fixed;bottom:0;left:0;width:200px;height:120px;z-index:0;opacity:0.01;pointer-events:none;overflow:hidden;">
+        <div id="youtubePlayer"></div>
+    </div>
+
+    <!-- YouTube IFrame API -->
+    <script src="https://www.youtube.com/iframe_api"></script>
+
+    <!-- Pass song data to JS -->
+    <script>
+        const SONGS_DATA = {{ songs| tojson }};
+        const FAV_IDS = {{ fav_ids| tojson }};
+    </script>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+
+</html>
